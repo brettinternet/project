@@ -6,17 +6,17 @@ hum = "github:brettinternet/hum"
 varlock = "github:dmno-dev/varlock"
 
 [tools]
-backlog = "0.17.0"
+backlog = { version = "latest", minimum_release_age = "0" }
 betterleaks = "1.10.1"
 biome = "2.6.10"
 bun = "1.4.5"
-hum = "0.21.0"
-lefthook = "2.3.1"
+hum = { version = "latest", minimum_release_age = "0" }
+lefthook = "latest"
 prettier = "3.10.2"
 shellcheck = "0.12.0"
 task = "3.55.0"
 varlock = { version = "1.22.0", version_prefix = "varlock@" }
-worktrunk = "0.82.0"
+worktrunk = "latest"
 
 [settings]
 npm.package_manager = "bun"
