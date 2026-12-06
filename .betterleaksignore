@@ -1,0 +1,3 @@
+# Historical template-example local Postgres credentials in initial commit.
+4fba9d2d5251553bbe7ac57ea7625d9610c7ec0a:.github/workflows/ci.yaml:generic-password:63
+4fba9d2d5251553bbe7ac57ea7625d9610c7ec0a:.github/workflows/ci.yaml:generic-credential-uri:74

@@ -2,26 +2,42 @@
 
 # Agents
 
-## Tooling
+## Tooling & Fast Feedback
 
-- Install the project toolchain and hooks with `task init`.
-- Use project `task` targets instead of reconstructing commands. Use `mise exec <tool> -- <command>` when a project-managed tool is not already on `PATH`.
-- Use the smallest verification loop that covers the change. Do not run `task check` by default.
-- Before committing, stage the intended files and run `task check:staged`. It runs only the applicable staged formatting and secret checks.
-- Run `task check` only for cross-project changes, before a release, or when explicitly requested.
-- Run relevant project-specific checks when they exist. `mise exec -- task test:worktree` covers the runnable worktree example.
+- Install pinned tools, local env files, and Git hooks with `task init` (no Docker daemon required).
+- Use project `task` targets instead of reconstructing commands. Invoke managed tools via `mise exec <tool> -- <cmd>` (or `mise exec -- <cmd>`).
+- Use the smallest verification loop that covers your change:
 
-## Git and GitHub
+| Change                                        | Run                  |
+| --------------------------------------------- | -------------------- |
+| Before every commit (staged files only)       | `task check:staged`  |
+| Scripts or JSON config                        | `task check:scripts` |
+| YAML or Markdown docs                         | `task check:format`  |
+| Compose manifests                             | `task check:compose` |
+| Worktree, env, lifecycle, or broker logic     | `task test`          |
+| Cross-cutting changes, release, or final gate | `task ci`            |
 
-- Agent-created branches MUST be created as worktrees under `.worktrees/`; do not create branches in the primary checkout.
-- Use `mise exec worktrunk -- wt switch --create <branch> --base main --no-cd --format=json`, then work from the returned path. Review/approve `.config/wt.toml` commands before unattended use; never bypass required setup.
-- Blocking hooks install tools, copy only allowlisted dependencies, and run `task setup:worktree` without starting services. For plain Git-created worktrees, run `mise exec -- task setup:worktree` yourself.
-- `wt shared` only inspects the primary stack, which runs primary-checkout code. Use `wt up` to start/reuse an isolated stack for worktree code. Use Hum to inspect/restart individual processes; do not restart shared services or point worktree migrations at primary data.
-- `.env.worktree.local` owns checkout identity/ports. Do not copy primary environment files, database directories, or PID files into a worktree. Supply needed secrets explicitly through Varlock.
-- Use Worktrunk removal so its pre-remove hook stops that checkout's Hum processes first. Check active agents/unsaved panes and close the matching Herdr workspace separately. Removing a checkout also discards its ignored local container data; export anything needed first.
-- After a merged worktree branch is no longer needed, remove the worktree, delete the branch, and prune stale worktree metadata before handoff.
-- Use `gh` for GitHub operations; do not construct raw API calls or open GitHub URLs in a browser.
-- Do not push or open a pull request without explicit instruction.
+- Format with `task fix`. Never run Prettier from a subdirectory (it resolves `.prettierignore` relative to cwd).
+- Use Conventional Commits (`type(scope): summary`); enforced by the `commit-msg` hook.
+
+## Environment & Database
+
+- 12-factor environment variables are defined in `.env.schema` (fail-closed: `@defaultSensitive=true`). Local overrides and secrets live in gitignored `.env.local`; per-worktree identity and ports live in gitignored `.env.worktree.local`.
+- Run commands with scoped checkout env via `task setup:env:run -- <cmd>`. Never print, log, or commit secret values.
+- Query this checkout's isolated Postgres directly without a GUI:
+    - `task db:query -- "SELECT ..."` — read-only SQL (safe default for inspection)
+    - `task db:tables` / `task db:schema` — inspect tables and DDL
+    - `task db:psql` — non-interactive read/write `psql`
+
+## Git & Worktrees
+
+- Agent-created branches MUST be Worktrunk worktrees under `.worktrees/`; do not create branches in the primary checkout.
+- Create one with `mise exec worktrunk -- wt switch --create <branch> --base main --no-cd --format=json`, then work from the returned path. Review/approve `.config/wt.toml` before unattended use.
+- Blocking `[[pre-start]]` hooks install tools and run `task setup:worktree` without starting services or copying secrets. Plain Git worktrees require running `mise exec -- task setup:worktree`.
+- `wt shared` inspects the primary stack (primary-checkout code, read-only). `wt up` starts/reuses this checkout's isolated Hum stack on direct loopback (`APP_URL`).
+- Optional HTTPS routing (`https://app.local.<domain>` / `https://app-<id>.local.<domain>`) via `../local` is opt-in: `task broker:enable` / `task broker:disable` / `task broker:status`. Partners and headless agents do not need `../local`.
+- Remove finished worktrees via Worktrunk (`wt remove <branch> --foreground`) so `[pre-remove]` stops Hum, deletes this checkout's Compose volumes, and removes only this checkout's optional broker route.
+- Use `gh` for GitHub operations. Do not push or open a pull request without explicit instruction.
 
 ## Scope
 

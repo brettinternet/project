@@ -3,11 +3,15 @@
 version: "3"
 
 vars:
-  # Varlock normally gives ambient env priority. Drop routing/identity inherited
-  # from another checkout; local files are authoritative for these values.
+  # Varlock normally gives ambient env priority. Drop checkout-scoped vars
+  # inherited from another worktree; local files are authoritative.
   ENV_RUN: >-
-    env -u DOMAIN -u COMPOSE_PROJECT_NAME -u APP_PORT -u TRAEFIK_PORT -u POSTGRES_PORT
-    -u COMPOSE_ENV_FILES -u COMPOSE_PROFILES
+    env -u DEV_ENV_ID -u COMPOSE_PROJECT_NAME -u LOCAL_DOMAIN -u APP_HOST
+    -u APP_BIND_HOST -u APP_PORT -u APP_URL -u BROKER_URL
+    -u POSTGRES_PORT -u POSTGRES_DB -u POSTGRES_USER
+    -u POSTGRES_LOG_STATEMENT -u DATABASE_URL -u TIMEZONE
+    -u LOCAL_BROKER_DIR -u LOCAL_BROKER_NETWORK
+    -u COMPOSE_ENV_FILES -u COMPOSE_PROFILES -u COMPOSE_PROJECT_DIRECTORY
     COMPOSE_DISABLE_ENV_FILE=1 COMPOSE_FILE="{{.ROOT_DIR}}/docker-compose.yaml"
     mise exec varlock -- varlock run
     -p "{{.ROOT_DIR}}/.env.schema" -p "{{.ROOT_DIR}}/.env.local"
@@ -16,9 +20,8 @@ vars:
 includes:
   setup: .taskfiles/setup.yaml
   server: .taskfiles/server.yaml
-  client:
-    dir: client
-    taskfile: .taskfiles/client.yaml
+  db: .taskfiles/db.yaml
+  broker: .taskfiles/broker.yaml
 
 tasks:
   default:
@@ -26,82 +29,89 @@ tasks:
     cmd: task -l
 
   init:
-    desc: Install dependencies and setup environment
+    desc: Install pinned tools, local env files, and Git hooks (no Docker required)
     aliases: [setup]
-    deps:
+    cmds:
       - task: setup:init
-    cmds:
       - task: server:init
-      - task: client:init
-
-  check:
-    desc: Run all project checks
-    deps:
-      - task: server:check
-      - task: client:check
-    cmds:
-      - mise exec prettier -- prettier --check .
 
   check:staged:
-    desc: Run checks only for staged files
+    desc: Run fast pre-commit checks scoped to staged files
     aliases: [check-staged]
     cmd: mise exec lefthook -- lefthook run pre-commit
 
-  fix:
-    desc: Fix all project files
-    deps:
-      - task: server:fix
-      - task: client:fix
+  check:scripts:
+    desc: Lint and format-check scripts (Biome + ShellCheck)
     cmds:
+      - mise exec biome -- biome check
+      - mise exec shellcheck -- shellcheck scripts/*.sh scripts/check-commit-message
+
+  check:format:
+    desc: Check YAML and Markdown formatting with Prettier
+    cmd: mise exec prettier -- prettier --check .
+
+  check:compose:
+    desc: Validate Docker Compose manifests without starting containers
+    cmds:
+      - "{{.ENV_RUN}} -- docker compose --profile services config --quiet"
+      - >-
+        {{.ENV_RUN}} -- docker compose
+        -f "{{.ROOT_DIR}}/docker-compose.yaml"
+        -f "{{.ROOT_DIR}}/docker-compose.broker.yaml"
+        --profile services config --quiet
+
+  check:
+    desc: Run all static checks (scripts, formatting, Compose)
+    cmds:
+      - task: check:scripts
+      - task: check:format
+      - task: check:compose
+
+  fix:
+    desc: Auto-format and apply safe lint fixes across the project
+    cmds:
+      - mise exec biome -- biome check --write
       - mise exec prettier -- prettier --write .
+
+  security:
+    desc: Scan Git history for leaked secrets
+    cmd: mise exec betterleaks -- betterleaks git --redact --verbose --no-banner
 
   test:
     desc: Run all tests
-    deps:
-      - task: server:test
-      - task: client:test
     cmds:
       - task: test:worktree
 
   test:worktree:
-    desc: Verify worktree setup, readiness, and port isolation
+    desc: Verify worktree env isolation, Hum lifecycle, readiness, broker routing, and commit hook
     cmd: mise exec bun -- bun test scripts
 
+  ci:
+    desc: Full local and CI gate (security, static checks, and tests)
+    cmds:
+      - task: security
+      - task: check
+      - task: test
+
   app:start:
-    desc: Run the example application (normally started by Hum)
-    cmd: >-
-      {{.ENV_RUN}} -- bun scripts/dev-server.ts
+    desc: Run the example application (normally supervised by Hum)
+    cmd: "{{.ENV_RUN}} -- mise exec bun -- bun scripts/dev-server.ts"
 
   app:ready:
     desc: Probe this checkout's example application
     cmd: >-
-      {{.ENV_RUN}} -- bun -e 'const response = await fetch(`http://127.0.0.1:${process.env.APP_PORT}/readyz`,
+      {{.ENV_RUN}} -- mise exec bun -- bun -e 'const host = process.env.APP_BIND_HOST || "127.0.0.1";
+      const response = await fetch(`http://${host}:${process.env.APP_PORT}/readyz`,
       { signal: AbortSignal.timeout(2000) }); process.exit(response.ok ? 0 : 1)'
 
-  compose:up:
-    aliases: [up]
-    desc: Start all services
-    deps:
-      - server:compose:services
-    cmds:
-      - task: server:compose:up
-      - task: client:compose:up
-
   compose:services:
-    aliases: [compose:services:up]
-    desc: Start services
-    deps:
-      - server:compose:services
+    aliases: [compose:services:up, up]
+    desc: Start backing Compose services (Postgres)
+    cmd:
+      task: server:compose:services
 
   compose:services:down:
-    desc: Down services
-    deps:
-      - server:compose:services:down
-
-  compose:down:
     aliases: [down]
-    desc: Down services
-    deps:
-      - server:compose:services:down
-      - server:compose:down
-      - client:compose:down
+    desc: Stop backing Compose services (preserving volume data)
+    cmd:
+      task: server:compose:services:down

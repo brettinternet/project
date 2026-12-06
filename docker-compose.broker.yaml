@@ -1,0 +1,24 @@
+---
+# Optional overlay for containerized HTTP services behind ../local (local-broker).
+# Usage: docker compose -f docker-compose.yaml -f docker-compose.broker.yaml ...
+# Host-run processes do not need this file; use `task broker:enable` instead.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/cli/master/cli/compose/schema/data/config_schema_v3.13.json
+
+# Example containerized app service:
+# services:
+#   app:
+#     networks: [default, local-broker]
+#     labels:
+#       traefik.enable: "true"
+#       local.broker.enable: "true"
+#       traefik.docker.network: ${LOCAL_BROKER_NETWORK:-local-broker}
+#       traefik.http.routers.${DEV_ENV_ID:?}-app.rule: Host(`${APP_HOST:?}`)
+#       traefik.http.routers.${DEV_ENV_ID:?}-app.entrypoints: websecure
+#       traefik.http.routers.${DEV_ENV_ID:?}-app.tls: "true"
+#       traefik.http.routers.${DEV_ENV_ID:?}-app.service: ${DEV_ENV_ID:?}-app
+#       traefik.http.services.${DEV_ENV_ID:?}-app.loadbalancer.server.port: "3000"
+
+networks:
+  local-broker:
+    external: true
+    name: ${LOCAL_BROKER_NETWORK:-local-broker}

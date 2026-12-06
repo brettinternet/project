@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.0.6/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -7,51 +7,24 @@
     "defaultBranch": "main"
   },
   "files": {
-    "ignoreUnknown": false,
-    "includes": [
-      "src/**/*.js",
-      "src/**/*.ts",
-      "src/**/*.tsx",
-      "**/*.json",
-      "*.js",
-      "*.ts",
-      "*.tsx"
-    ]
+    "ignoreUnknown": true,
+    "includes": ["scripts/**/*.ts", "scripts/**/*.js", "*.json", ".mcp.json", "!**/.worktrees"]
   },
   "formatter": {
     "enabled": true,
-    "indentStyle": "space"
+    "indentStyle": "space",
+    "lineWidth": 100
   },
   "assist": {
     "actions": {
       "source": {
-        "organizeImports": {
-          "level": "on",
-          "options": {
-            "groups": [
-              [
-                ":BUN:",
-                ":NODE:",
-                ":PACKAGE:",
-                ":URL:",
-                ":PACKAGE_WITH_PROTOCOL:",
-                "!:PATH:"
-              ],
-              ":BLANK_LINE:",
-              [":PATH:", "./**"]
-            ]
-          }
-        }
+        "organizeImports": "on"
       }
     }
   },
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
-      "suspicious": {
-        "noConsole": "error"
-      },
       "correctness": {
         "noUnusedVariables": "error",
         "noUnusedImports": {
@@ -63,21 +36,18 @@
         "noParameterAssign": "error",
         "useAsConstAssertion": "error",
         "useDefaultParameterLast": "error",
-        "useEnumInitializers": "error",
-        "useSelfClosingElements": "error",
         "useSingleVarDeclarator": "error",
         "noUnusedTemplateLiteral": "error",
         "useNumberNamespace": "error",
         "noInferrableTypes": "error",
         "noUselessElse": "error"
       }
-    },
-    "includes": ["**/*.ts", "**/*.tsx", "**/*.js", "*.ts", "*.tsx", "*.js"]
+    }
   },
   "javascript": {
     "formatter": {
-      "quoteStyle": "single",
-      "semicolons": "asNeeded",
+      "quoteStyle": "double",
+      "semicolons": "always",
       "indentStyle": "space",
       "trailingCommas": "all"
     }

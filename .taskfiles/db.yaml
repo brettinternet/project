@@ -1,0 +1,54 @@
+---
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+tasks:
+  query:
+    desc: 'Run a read-only SQL query against this checkout''s Postgres: task db:query -- "SELECT 1"'
+    cmd: >-
+      {{.ENV_RUN}} -- sh -c
+      'docker compose --profile services exec -T
+      -e PGOPTIONS="-c default_transaction_read_only=on"
+      postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+      -v ON_ERROR_STOP=1 -P pager=off -c "$1"'
+      sh {{.CLI_ARGS}}
+
+  psql:
+    desc: Run non-interactive psql (supports stdin pipes or -- -c "...") against this checkout's Postgres
+    cmd: >-
+      {{.ENV_RUN}} -- sh -c
+      'exec docker compose --profile services exec -T postgres
+      psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+      -v ON_ERROR_STOP=1 -P pager=off "$@"'
+      sh {{.CLI_ARGS}}
+
+  shell:
+    desc: Open an interactive psql shell in this checkout's Postgres container
+    interactive: true
+    cmd: >-
+      {{.ENV_RUN}} -- sh -c
+      'exec docker compose --profile services exec postgres
+      psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+
+  tables:
+    desc: List tables and sizes in this checkout's Postgres database
+    cmd: >-
+      {{.ENV_RUN}} -- sh -c
+      'docker compose --profile services exec -T postgres
+      psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off -c "\dt+"'
+
+  schema:
+    desc: Dump this checkout's Postgres schema (DDL only) for fast inspection
+    cmd: >-
+      {{.ENV_RUN}} -- sh -c
+      'docker compose --profile services exec -T postgres
+      pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+      --schema-only --no-owner --no-privileges'
+
+  reset:
+    desc: Drop and recreate the public schema in this checkout's local Postgres database
+    cmd: >-
+      {{.ENV_RUN}} -- sh -c
+      'docker compose --profile services exec -T postgres
+      psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1
+      -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'

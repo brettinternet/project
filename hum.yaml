@@ -7,12 +7,12 @@ processes:
     stop_grace: 30s
     ready:
       exec: [mise, exec, --, task, server:compose:ready]
-      interval: 1s
-      timeout: 180s
+      interval: 2s
+      timeout: 120s
   app:
     argv: [mise, exec, --, task, app:start]
     after: [services]
     ready:
       exec: [mise, exec, --, task, app:ready]
-      interval: 1s
+      interval: 2s
       timeout: 30s

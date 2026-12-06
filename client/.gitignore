@@ -1,3 +1,0 @@
-# Biome resolves ignore files relative to this directory. In a Git worktree,
-# `.git` is a file, so Biome needs this local ignore.
-node_modules

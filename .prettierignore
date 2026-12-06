@@ -1,3 +1,10 @@
-client/
+# Biome owns JS/TS/JSON; Prettier owns YAML and Markdown.
+*.js
+*.jsx
+*.ts
+*.tsx
+*.json
+*.jsonc
+backlog/
 .worktrees/
 docker/data/

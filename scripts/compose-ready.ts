@@ -23,23 +23,16 @@ if (import.meta.main) {
   const compose = (...args: string[]) =>
     execFileSync("docker", ["compose", "--profile", "services", ...args], {
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
     }).trim();
-  const required = compose("config", "--services").split("\n").filter(Boolean);
-  const containers = compose("ps", "--format", "json")
-    .split("\n")
-    .filter(Boolean)
-    .flatMap((line) => JSON.parse(line));
-  if (!servicesReady(required, containers)) process.exit(1);
-  // A healthy proxy can still have a broken Docker provider and serve only 404s.
-  for (const [host, path] of [
-    ["pgadmin", "/misc/ping"],
-    ["traefik", "/dashboard/"],
-  ]) {
-    const response = await fetch(`http://127.0.0.1:${process.env.TRAEFIK_PORT}${path}`, {
-      headers: { Host: `${host}.${process.env.DOMAIN}` },
-      signal: AbortSignal.timeout(2000),
-    });
-    await response.body?.cancel();
-    if (!response.ok) process.exit(1);
+  try {
+    const required = compose("config", "--services").split("\n").filter(Boolean);
+    const containers = compose("ps", "--format", "json")
+      .split("\n")
+      .filter(Boolean)
+      .flatMap((line) => JSON.parse(line) as Container | Container[]);
+    if (!servicesReady(required, containers)) process.exit(1);
+  } catch {
+    process.exit(1);
   }
 }

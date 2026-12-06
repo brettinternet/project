@@ -10,6 +10,7 @@ docker/app/secrets
 # Tools
 /Taskfile.yaml
 /Taskfile.yml
+/.task/
 mise.local.toml
 mise.*.local.toml
 
@@ -23,7 +24,10 @@ CLAUDE.local.md
 GEMINI.local.md
 AGENTS.local.md
 
-# Client
+# Shared with .mcp.json; overrides a global ignore
+!/.pi/mcp.json
+
+# Dependencies
 node_modules
 
 # System

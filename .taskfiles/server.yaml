@@ -2,91 +2,42 @@
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: "3"
 
-vars:
-  PORT: 3001
-
 env:
   COMPOSE_DISABLE_ENV_FILE: "1"
 
 tasks:
   init:
-    desc: Initialize
-    cmd:
-      task: setup
+    desc: Initialize server dependencies (placeholder for app-specific setup)
+    silent: true
+    cmd: ":"
 
-  setup:
-    desc: Setup server
-    cmds:
-      - "{{.ENV_RUN}} -- docker compose --profile services pull"
-      # FIXME:
-      - echo "Add setup here"
-
-  setup-ci:
-    desc: Setup in CI
-    cmd: echo "Add server CI setup here"
-
-  start:
-    desc: Start
-    deps:
-      - compose:services
-    # FIXME:
-    cmd: echo "Start server here"
-
-  kill:
-    desc: Kill server
-    cmd: lsof -t -i tcp:${SERVER_PORT:-{{.PORT}}} | xargs kill
-
-  check:
-    desc: Run checks
-    cmds:
-      # FIXME:
-      - echo "Run server checks here"
-
-  fix:
-    desc: Fix checks
-    # FIXME:
-    cmd: echo "format and fix server code"
-
-  test:
-    desc: Run tests
-    # FIXME:
-    cmd: echo "Run server tests here"
-
-  reset:
-    desc: Reset
-    cmds:
-      # FIXME:
-      - echo "Delete build artifacts and re-run"
-
-  compose:build:
-    desc: Build Docker Compose server
-    cmd: "{{.ENV_RUN}} -- docker compose --profile server build"
-
-  compose:up:
-    aliases: [compose:start, compose:run]
-    desc: Run Docker Compose server
-    cmd: "{{.ENV_RUN}} -- docker compose --profile server up -d --force-recreate{{if .CLI_FORCE}} --build{{end}}"
-
-  compose:down:
-    desc: Down Docker Compose server
-    cmd: "{{.ENV_RUN}} -- docker compose --profile server down"
+  compose:pull:
+    desc: Pull Compose service images (requires running Docker daemon)
+    cmd: "{{.ENV_RUN}} -- docker compose --profile services pull"
 
   compose:services:
     aliases: [compose:services:up]
-    desc: Start services
+    desc: Start backing services
     cmd: "{{.ENV_RUN}} -- docker compose --profile services up -d{{if .CLI_FORCE}} --force-recreate{{end}}"
 
   compose:wait:
+    desc: Start backing services and wait until healthy
     cmd: "{{.ENV_RUN}} -- docker compose --profile services up -d --wait --wait-timeout 120"
 
   compose:logs:
+    desc: Follow backing service logs
     cmd: "{{.ENV_RUN}} -- docker compose --profile services logs --follow --no-color"
 
   compose:ready:
     desc: Check this checkout's Compose services without starting them
-    cmd: "{{.ENV_RUN}} -- bun scripts/compose-ready.ts"
+    cmd: "{{.ENV_RUN}} -- mise exec bun -- bun scripts/compose-ready.ts"
 
   compose:services:down:
-    desc: Start services
-    cmds:
-      - "{{.ENV_RUN}} -- docker compose --profile services down --remove-orphans --timeout 10"
+    desc: Stop backing services (preserving volume data)
+    cmd: "{{.ENV_RUN}} -- docker compose --profile services down --remove-orphans --timeout 10"
+
+  compose:services:destroy:
+    desc: Stop backing services and delete this checkout's Compose volumes (used on worktree removal)
+    cmd: >-
+      docker info >/dev/null 2>&1 || exit 0;
+      {{.ENV_RUN}} -- docker compose --profile services down --volumes --remove-orphans --timeout 10
